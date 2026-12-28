@@ -4,21 +4,26 @@
 
 **Official Java 21 client and Spring Boot 3.4 Starter SDK for iconfigly.**
 
-[![Release](https://img.shields.io/badge/release-v1.0.1-A7F175?style=flat-square&labelColor=0e1318)](https://github.com/PathumSandeepa/iconfigly-sdk-ja/releases)
+[![Release](https://img.shields.io/badge/release-v1.0.2-A7F175?style=flat-square&labelColor=0e1318)](https://github.com/PathumSandeepa/iconfigly-sdk-ja/releases)
 [![Java](https://img.shields.io/badge/Java-21_LTS-ED8B00?style=flat-square&logo=openjdk&logoColor=white&labelColor=0e1318)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.4.3-6DB33F?style=flat-square&logo=springboot&logoColor=white&labelColor=0e1318)](https://spring.io/projects/spring-boot)
 [![Maven](https://img.shields.io/badge/Maven-multi--module-C71A36?style=flat-square&logo=apachemaven&logoColor=white&labelColor=0e1318)](https://maven.apache.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-white?style=flat-square&labelColor=0e1318)](https://opensource.org/licenses/MIT)
 
-[Live Docs](https://pathumsandeepa.github.io/iconfigly-docs/docs#polyglot-sdks) &middot; [Backend API](https://github.com/PathumSandeepa/iconfigly-api) &middot; [Releases](https://github.com/PathumSandeepa/iconfigly-sdk-ja/releases)
+[Live Docs](https://pathumsandeepa.github.io/iconfigly-docs/docs#polyglot-sdks) | [Backend API](https://github.com/PathumSandeepa/iconfigly-api) | [Releases](https://github.com/PathumSandeepa/iconfigly-sdk-ja/releases)
 
 </div>
 
 ---
 
-## Overview
+## What It Does
 
-`iconfigly-sdk-ja` is a two-module Maven SDK integrating Java 21 and Spring Boot 3.4 microservices with **iconfigly**. It loads atomic runtime configuration bundles via `java.net.http.HttpClient`, caches snapshots by conditional `ETag` (`304 Not Modified`), sends scheduled heartbeats with automatic JVM shutdown deregistration, and binds iconfigly keys seamlessly into Spring's `Environment`.
+`iconfigly-sdk-ja` connects Java 21 and Spring Boot 3.4 applications to **iconfigly** so services receive approved configs, bound resource metadata, and resolved secrets automatically while reporting live instance health back to the control plane.
+
+- **Pure Java 21 client (`iconfigly-client`)**: Uses `java.net.http.HttpClient` and `AtomicReference<RuntimeBundle>` to fetch the bundle on startup, serve thread-safe typed lookups (`getString`, `getInt`, `getLong`, `getDouble`, `getBoolean`, `getJson`, `getSecret`, `getResource`), and refresh using conditional `If-None-Match` ETags (`304 Not Modified`).
+- **Spring Boot 3.4 starter (`iconfigly-spring-boot-starter`)**: Registers `IconfiglyEnvironmentPostProcessor` so the bundle loads into Spring's `Environment` before beans initialize. It normalizes dot and kebab-case property names (such as `payment.retry-count`) to `UPPER_SNAKE_CASE` (`PAYMENT_RETRY_COUNT`), allowing `@Value` and `@ConfigurationProperties` to bind without custom lookup code.
+- **Heartbeat scheduling & callbacks**: Runs a daemon `HeartbeatScheduler` that reports active version vectors to `iconfigly-api`, triggers `onDriftDetected` and `onBundleUpdate` callbacks, and refreshes automatically when `reloadRequired` is returned.
+- **Automatic deregistration**: Implements `Closeable` and registers a JVM shutdown hook by default so exiting services call `POST /api/v1/telemetry/deregister` cleanly.
 
 ---
 
@@ -26,7 +31,7 @@
 
 | Artifact | Coordinates | Role |
 | :--- | :--- | :--- |
-| **`iconfigly-client`** | `dev.iconfigly:iconfigly-client:1.0.0` | Pure Java 21 client using `HttpClient`, `AtomicReference<RuntimeBundle>`, Jackson, and `HeartbeatScheduler`. |
+| **`iconfigly-client`** | `dev.iconfigly:iconfigly-client:1.0.0` | Core Java 21 client using `HttpClient`, `AtomicReference<RuntimeBundle>`, Jackson, and `HeartbeatScheduler`. |
 | **`iconfigly-spring-boot-starter`** | `dev.iconfigly:iconfigly-spring-boot-starter:1.0.0` | Spring Boot 3.4 auto-configuration registering `IconfiglyEnvironmentPostProcessor` and `IconfiglyPropertySource`. |
 
 ---
@@ -55,18 +60,16 @@ iconfigly:
   request-timeout: 10s
 ```
 
-`IconfiglyEnvironmentPostProcessor` loads the bundle before bean creation and maps dot/kebab-case names (e.g., `payment.retry-count`) to `UPPER_SNAKE_CASE` (`PAYMENT_RETRY_COUNT`), so `@Value("${payment.retry.count:3}")` and `@ConfigurationProperties` work out of the box.
-
 ### Properties Reference (`iconfigly.*`)
 
 | Property | Default | Description |
 | :--- | :--- | :--- |
 | `iconfigly.enabled` | `true` | Enable/disable auto-configuration |
-| `iconfigly.api-url` | — | iconfigly API base URL |
-| `iconfigly.token` | — | Personal Access Token (`icfg_pat_...`) |
-| `iconfigly.project` | — | Project slug |
-| `iconfigly.service` | — | Service slug |
-| `iconfigly.environment` | — | Environment slug (`dev`, `qa`, `uat`, `prod`) |
+| `iconfigly.api-url` | (none) | iconfigly API base URL |
+| `iconfigly.token` | (none) | Personal Access Token (`icfg_pat_...`) |
+| `iconfigly.project` | (none) | Project slug |
+| `iconfigly.service` | (none) | Service slug |
+| `iconfigly.environment` | (none) | Environment slug (`dev`, `qa`, `uat`, `prod`) |
 | `iconfigly.resolve-secrets` | `true` | Resolve OpenBao KV v2 secrets |
 | `iconfigly.instance-id` | random UUID | Optional instance identifier |
 | `iconfigly.hostname` | local host | Reported hostname |
@@ -147,15 +150,15 @@ iconfigly-spring-boot-starter/  # Spring Boot 3.4 starter & EnvironmentPostProce
 
 | Repository | Role |
 | :--- | :--- |
-| [**iconfigly-sdk-ja**](https://github.com/PathumSandeepa/iconfigly-sdk-ja) | Java 21 & Spring Boot 3.4 Starter SDK *(this repo)* |
+| [**iconfigly-sdk-ja**](https://github.com/PathumSandeepa/iconfigly-sdk-ja) | Java 21 & Spring Boot 3.4 Starter SDK (this repo) |
 | [iconfigly-sdk-js](https://github.com/PathumSandeepa/iconfigly-sdk-js) | Zero-dependency Node.js / TypeScript SDK (`@iconfigly/sdk`) |
-| [iconfigly-sdk-go](https://github.com/PathumSandeepa/iconfigly-sdk-go) | Zero-dependency Go SDK |
-| [iconfigly-cli](https://github.com/PathumSandeepa/iconfigly-cli) | Cross-platform Go CLI |
+| [iconfigly-sdk-go](https://github.com/PathumSandeepa/iconfigly-sdk-go) | Zero-dependency Go SDK (`atomic.Pointer` snapshots) |
+| [iconfigly-cli](https://github.com/PathumSandeepa/iconfigly-cli) | Cross-platform Go CLI (`iconfigly run` zero-disk injection) |
 | [iconfigly-api](https://github.com/PathumSandeepa/iconfigly-api) | Go 1.27 modular monolith control-plane API |
 | [iconfigly-web](https://github.com/PathumSandeepa/iconfigly-web) | Next.js 16 web console |
 | [iconfigly-infra](https://github.com/PathumSandeepa/iconfigly-infra) | Docker Compose stack & tool runners |
-| [iconfigly-docs](https://github.com/PathumSandeepa/iconfigly-docs) | Marketing site, docs & 9-phase blueprints |
-| [iconfigly-operator](https://github.com/PathumSandeepa/iconfigly-operator) | Kubernetes Operator (Phase 5) |
+| [iconfigly-docs](https://github.com/PathumSandeepa/iconfigly-docs) | Marketing site, docs & engineering blueprints |
+| [iconfigly-operator](https://github.com/PathumSandeepa/iconfigly-operator) | Kubernetes Operator for `ServiceConfigBinding` CRDs |
 
 ---
 
